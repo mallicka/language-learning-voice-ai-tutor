@@ -2,7 +2,6 @@
 
 import json
 import os
-import site
 import socket
 import subprocess
 import sys
@@ -143,10 +142,13 @@ def test_platform_launcher_in_home_with_spaces(studio, tmp_path):
     home = tmp_path / "Studio User"
     root = home / ".tts-studio"
     env = root / ".venv"
-    venv.EnvBuilder(with_pip=False).create(env)
-    # Reuse the CI runner's packages without fetching dependencies in the test.
+    # Like uv venv, use the original interpreter on POSIX. Copying a standalone
+    # macOS Python binary separates it from its relative libpython.dylib path.
+    venv.EnvBuilder(with_pip=False, symlinks=os.name == "posix").create(env)
+    # uv run --with can layer multiple package directories on sys.path.
     packages = next(env.rglob("site-packages"))
-    (packages / "studio-tests.pth").write_text("\n".join(site.getsitepackages()))
+    paths = [p for p in sys.path if Path(p).name in {"site-packages", "dist-packages"}]
+    (packages / "studio-tests.pth").write_text("\n".join(paths), encoding="utf-8")
     port = int(studio.url.rsplit(":", 1)[1])
     cli_session.install(root, port)
     launcher = root / "bin" / cli_session.COMMAND
