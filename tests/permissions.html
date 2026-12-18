@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <title>Running permission checks</title>
+  <div id="root"></div>
+  <script type="module">
+    import { mockIPC } from "@tauri-apps/api/mocks";
+    import { emit } from "@tauri-apps/api/event";
+
+    // Exercise the desktop UI in a browser without touching OS permissions.
+    window.isTauri = true;
+    const { initial } = await import("../src/studio");
+    const chord = "Control+Shift+Semicolon";
+    let config = { ...initial.config, hotkey: chord };
+    let access = {
+      accessibility: false,
+      post_events: false,
+      input_monitoring: false,
+      app_path: "/Applications/Lingua Studio.app",
+    };
+    const mcp = {
+      port: 17843,
+      enabled: false,
+      running: false,
+      folder: "/Users/sample/.tts-studio/exports",
+    };
+    const health = {
+      mcp,
+      audio: {
+        format: "wav",
+        compression: "none",
+        ffmpeg: "",
+        detected: "/opt/homebrew/bin/ffmpeg",
+        profiles: {
+          wav: { none: "Original PCM" },
+          mp3: { medium: "MP3 · 80 kbps" },
+          m4a: {},
+          webm: {},
+        },
+      },
+      cli: "/Users/sample/.tts-studio/bin/tts",
+      device: "mlx",
+      free: 80000000000,
+      models: { kokoro: { state: "installed", bytes: 340000000 } },
+      model_id: "kokoro",
+      rss: 0,
+    };
+    let testing = false;
+    const actions = [];
+    mockIPC(
+      (cmd, args) => {
+        switch (cmd) {
+          case "snapshot":
+            return structuredClone({ ...initial, config, health });
+          case "audio_settings":
+            Object.assign(health.audio, args);
+            actions.push("saved");
+            return { version: "ffmpeg version example" };
+          case "mcp_action":
+            actions.push(args.action);
+            if (args.action === "enable") {
+              if (args.port !== 17843) throw new Error("Unexpected port");
+              mcp.enabled = mcp.running = true;
+            }
+            if (args.action === "disable") mcp.enabled = mcp.running = false;
+            return;
+          case "configure":
+            config = args.config;
+            return;
+          case "permission_status":
+            return structuredClone(access);
+          case "permission_action":
+            actions.push(args.action);
+            return;
+          case "test_shortcut":
+            testing = args.enabled;
+            return;
+          default:
+            throw new Error("Unexpected command " + cmd);
+        }
+      },
+      { shouldMockEvents: true },
+    );
+
+    async function check(name, predicate) {
+      const deadline = performance.now() + 3000;
+      while (!predicate()) {
+        if (performance.now() > deadline) throw new Error(name);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+    }
+    const has = (text) => document.body.innerText.includes(text);
+    const button = (text) =>
+      [...document.querySelectorAll("button")].find(
+        (b) => b.textContent.trim() === text,
+      );
+    const toggle = () => document.querySelector('[role="switch"]').click();
+    const focus = () => window.dispatchEvent(new Event("focus"));
+    const click = async (label) => {
+      await check(
+        "enabled button " + label,
+        () => button(label)?.disabled === false,
+      );
+      button(label).click();
+    };
+
+    async function run() {
+      await import("../src/main");
+      await click("Reader");
+      await check("initial snapshot", () => has("Ctrl") && has("Shift"));
+      await emit("copy-denied");
+      await check("denial opens recovery", () => has("macOS blocked Copy"));
+      await click("Open Accessibility");
+      await check(
+        "Accessibility pane",
+        () => actions.at(-1) === "accessibility",
+      );
+      await click("Show in Finder");
+      await check("reveal this copy", () => actions.at(-1) === "reveal");
+      await click("Restart Lingua Studio");
+      await check("confirm before restarting", () => button("Restart now"));
+      await click("Cancel");
+      await check(
+        "cancel restart",
+        () => !button("Restart now") && !actions.includes("restart"),
+      );
+      await click("Manage");
+      await check(
+        "monitoring help",
+        () =>
+          actions.at(-1) === "input_monitoring" &&
+          has("Enable keyboard access"),
+      );
+      await click("Open Accessibility");
+      await check(
+        "back to Accessibility",
+        () => actions.at(-1) === "accessibility",
+      );
+      access.accessibility = true;
+      focus();
+      await check("posting still blocked", () => has("macOS still blocks"));
+      access.post_events = true;
+      focus();
+      await check("optional monitoring does not block Copy", () =>
+        has("ready to copy selections"),
+      );
+      access.accessibility = false;
+      await click("Check again");
+      await check("revocation", () => has("Action needed"));
+      access.accessibility = true;
+      focus();
+      await check("recovery", () => has("ready to copy selections"));
+      await click("Test shortcut");
+      await check("test starts", () => testing);
+      await emit("shortcut-detected");
+      await check(
+        "detection ends test",
+        () => !testing && has("Shortcut detected"),
+      );
+      await click("Test again");
+      await check("retest", () => testing);
+      window.dispatchEvent(new Event("blur"));
+      await check(
+        "blur cancels test",
+        () => !testing && button("Test shortcut"),
+      );
+      toggle();
+      await check(
+        "pause",
+        () => !config.selection_enabled && !button("Test shortcut"),
+      );
+      toggle();
+      await check(
+        "restore binding",
+        () => config.hotkey === chord && button("Test shortcut"),
+      );
+      await click("MCP server");
+      await check(
+        "MCP disabled by default",
+        () => has("Local port") && !button("Copy token"),
+      );
+      toggle();
+      await check("MCP started", () => has("http://127.0.0.1:17843/mcp"));
+      for (const [label, action] of [
+        ["Copy URL", "copy_url"],
+        ["Copy token", "copy_token"],
+        ["Copy JSON with token", "copy_config"],
+        ["Open folder", "open_folder"],
+      ]) {
+        await click(label);
+        await check(
+          action,
+          () => actions.at(-1) === action && !button("Open folder").disabled,
+        );
+      }
+      toggle();
+      await click("Cancel");
+      await check(
+        "cancel preserves access",
+        () => mcp.running && !button("Stop server"),
+      );
+      toggle();
+      await click("Stop server");
+      await check(
+        "token revoked",
+        () => has("Local port") && !button("Copy token") && !mcp.running,
+      );
+      await emit("copy-denied");
+      await check("MCP tab returns to permissions on denial", () =>
+        has("Input Monitoring"),
+      );
+      await click("Audio exports");
+      await check("defaults", () => has("Original PCM"));
+      document.querySelectorAll(".export-choices button")[1].click();
+      await click("medium");
+      await check("bitrate", () => has("80 kbps"));
+      await click("Save defaults");
+      await check(
+        "audio saved",
+        () =>
+          has("Defaults saved") &&
+          health.audio.format === "mp3" &&
+          health.audio.compression === "medium",
+      );
+      await click("Permissions");
+      access = null;
+      focus();
+      await check(
+        "Windows guidance",
+        () => has("Windows app access") && !has("Input Monitoring"),
+      );
+    }
+    try {
+      await run();
+      document.title = "PASS · Permissions";
+    } catch (error) {
+      document.title = "FAIL · " + error.message;
+      throw error;
+    }
+  </script>
+</html>

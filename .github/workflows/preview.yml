@@ -1,0 +1,40 @@
+name: Verify desktop packaging
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            bundle: app
+          - os: windows-latest
+            bundle: nsis
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run tauri build -- --bundles ${{ matrix.bundle }} -- --locked
+      - if: runner.os == 'macOS'
+        run: |
+          app="src-tauri/target/release/bundle/macos/Lingua Studio.app"
+          lipo "$app/Contents/MacOS/$(plutil -extract CFBundleExecutable raw "$app/Contents/Info.plist")" -verify_arch arm64
+          test -f "$app/Contents/Resources/sidecar/server.py"
+          test -f "$app/Contents/Resources/sidecar/tutor.py"
+          test -f "$app/Contents/Resources/sidecar/tutor_models.json"
+          test -f "$app/Contents/Resources/sidecar/studio_cli.py"
+          test -f "$app/Contents/Resources/sidecar/audio_files.py"
+          codesign --force --deep --sign - "$app"
+          codesign --verify --deep --strict "$app"
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem src-tauri/target/release/bundle/nsis/*-setup.exe)
+          if ($files.Count -ne 1) { throw "Expected one NSIS installer" }

@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <title>Running practice checks</title>
+  <div id="root"></div>
+  <script type="module">
+    import { mockIPC } from "@tauri-apps/api/mocks";
+    // Use an isolated in-memory store so exercising the UI cannot change a real deck.
+    const store = new Map();
+    Object.defineProperty(window, "localStorage", {
+      value: {
+        getItem: (k) => store.get(k),
+        setItem: (k, v) => store.set(k, v),
+      },
+    });
+    window.isTauri = true;
+    const { initial } = await import("../src/studio");
+    const models = {};
+    const requests = [];
+    let exported;
+    mockIPC(
+      (cmd, args) => {
+        if (cmd === "snapshot")
+          return structuredClone({
+            ...initial,
+            apple: true,
+            health: { models, device: "mlx", free: 1e11 },
+          });
+        if (cmd === "model_action") {
+          models[args.id] = { state: "installed", bytes: 1 };
+          return;
+        }
+        if (cmd === "tutor_control") return;
+        if (cmd === "export_deck") {
+          exported = args.cards;
+          return "test.json";
+        }
+        if (cmd !== "tutor_turn") throw Error(cmd);
+        const { request, events } = args;
+        requests.push(request);
+        if (request.kind !== "replay") {
+          events.onmessage({ type: "transcript", text: "Yo tener hambre." });
+          events.onmessage({
+            type: "tts_sentence",
+            text: "¡Ah, tienes hambre!",
+          });
+          events.onmessage({
+            type: "coach_card",
+            data: {
+              heard: "tener",
+              better: "tengo",
+              rule: "Use tengo with yo.",
+              category: "conjugation",
+            },
+          });
+        }
+        events.onmessage({ type: "audio", rate: 24000, pcm: "AAAAAA==" });
+        events.onmessage({ type: "done" });
+      },
+      { shouldMockEvents: true },
+    );
+    async function wait(check, name) {
+      for (let i = 0; i < 120; i++) {
+        if (check()) return;
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      throw Error(name);
+    }
+    async function click(selector) {
+      await wait(() => document.querySelector(selector + ":enabled"), selector);
+      document.querySelector(selector).click();
+    }
+    try {
+      await import("../src/main");
+      await click(".practice-setup .primary");
+      await click(".composer .primary");
+      await click(".learner button");
+      await wait(
+        () => document.querySelector(".coach-note.selected"),
+        "highlight",
+      );
+      await click(".save-card");
+      await click(".notes .tabs button:last-child");
+      await click(".export-deck button");
+      await click(".coach-note .icon");
+      await wait(
+        () =>
+          requests[1]?.speed === 0.85 &&
+          requests[1].text === "tengo" &&
+          exported[0].better === "tengo",
+        "replay or export",
+      );
+      await click(".coach-list button:nth-child(2)");
+      await wait(
+        () =>
+          document.querySelector("h1").innerText === "French coach" &&
+          !document.querySelector(".learner"),
+        "isolated memory",
+      );
+      await click(".composer .primary");
+      await wait(
+        () =>
+          requests[2]?.history.length === 0 && requests[2].voice === "ff_siwis",
+        "French",
+      );
+      await click(".coach-list button:first-child");
+      await wait(
+        () =>
+          document.querySelector("h1").innerText === "Spanish coach" &&
+          document.querySelector(".learner"),
+        "switch back",
+      );
+      await click(".composer .primary");
+      await wait(
+        () =>
+          requests[3]?.history.length === 1 &&
+          document.querySelectorAll(".reply").length === 2,
+        "restored context",
+      );
+      document.title = "PASS · Practice";
+    } catch (e) {
+      document.title = "FAIL · " + e.message;
+      throw e;
+    }
+  </script>
+</html>

@@ -1,0 +1,151 @@
+[
+  {
+    "id": "silero",
+    "stage": "vad",
+    "name": "Silero VAD",
+    "languages": ["es", "fr", "ur"],
+    "mlx": {
+      "repo": "mlx-community/silero-vad",
+      "size": "2 MB",
+      "files": ["config.json", "model.safetensors"]
+    }
+  },
+  {
+    "id": "cohere-nano",
+    "stage": "stt",
+    "name": "Cohere 2 Nano \u00b7 verbatim",
+    "languages": ["es", "fr"],
+    "mlx": {
+      "repo": "mlx-community/cohere-transcribe-2.0-nano-8bit",
+      "size": "568 MB"
+    }
+  },
+  {
+    "id": "cohere",
+    "stage": "stt",
+    "name": "Cohere Transcribe 2 \u00b7 verbatim",
+    "languages": ["es", "fr"],
+    "mlx": {
+      "repo": "mlx-community/cohere-transcribe-2.0-6bit",
+      "size": "1.9 GB"
+    }
+  },
+  {
+    "id": "whisper-small",
+    "stage": "stt",
+    "name": "Whisper Small",
+    "languages": ["es", "fr", "ur"],
+    "mlx": {
+      "repo": "mlx-community/whisper-small-mlx",
+      "size": "485 MB"
+    }
+  },
+  {
+    "id": "whisper-turbo",
+    "stage": "stt",
+    "name": "Whisper Large v3 Turbo",
+    "languages": ["es", "fr", "ur"],
+    "mlx": {
+      "repo": "mlx-community/whisper-large-v3-turbo",
+      "size": "1.6 GB"
+    }
+  },
+  {
+    "id": "qwen-asr",
+    "stage": "stt",
+    "name": "Qwen3 ASR 0.6B",
+    "languages": ["es", "fr"],
+    "mlx": {
+      "repo": "mlx-community/Qwen3-ASR-0.6B-4bit",
+      "size": "460 MB"
+    }
+  },
+  {
+    "id": "qwen4",
+    "stage": "llm",
+    "name": "Qwen3 4B Instruct",
+    "languages": ["es", "fr", "ur"],
+    "mlx": {
+      "repo": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
+      "size": "2.3 GB"
+    }
+  },
+  {
+    "id": "qwen35",
+    "stage": "llm",
+    "name": "Qwen3.5 4B",
+    "languages": ["es", "fr", "ur"],
+    "mlx": {
+      "repo": "mlx-community/Qwen3.5-4B-4bit",
+      "size": "3 GB"
+    }
+  },
+  {
+    "id": "gemma",
+    "stage": "llm",
+    "name": "Gemma 3 4B IT",
+    "languages": ["es", "fr", "ur"],
+    "mlx": {
+      "repo": "mlx-community/gemma-3-4b-it-4bit",
+      "size": "3.3 GB"
+    }
+  },
+  {
+    "id": "qwen17b",
+    "stage": "llm",
+    "name": "Qwen3 1.7B",
+    "languages": ["es", "fr", "ur"],
+    "mlx": {
+      "repo": "mlx-community/Qwen3-1.7B-4bit",
+      "size": "1 GB"
+    }
+  },
+  {
+    "id": "qwen8",
+    "stage": "llm",
+    "name": "Qwen3 8B",
+    "languages": ["es", "fr", "ur"],
+    "mlx": {
+      "repo": "mlx-community/Qwen3-8B-4bit",
+      "size": "4.6 GB"
+    }
+  },
+  {
+    "id": "piper",
+    "name": "Piper \u00b7 CPU",
+    "adapter": "piper",
+    "stage": "tts",
+    "languages": ["es", "fr", "ur"],
+    "voices": [
+      "ur_PK-fasih",
+      "ur_PK-aegis_female",
+      "es_MX-ald",
+      "fr_FR-siwis",
+      "en_US-ljspeech"
+    ],
+    "torch": {
+      "repo": "rhasspy/piper-voices",
+      "size": "320 MB",
+      "files": [
+        "ur/ur_PK/fasih/medium/ur_PK-fasih-medium.onnx*",
+        "ur/ur_PK/aegis_female/medium/ur_PK-aegis_female-medium.onnx*",
+        "es/es_MX/ald/medium/es_MX-ald-medium.onnx*",
+        "fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx*",
+        "en/en_US/ljspeech/medium/en_US-ljspeech-medium.onnx*"
+      ]
+    }
+  },
+  {
+    "id": "mms-ur",
+    "stage": "tts",
+    "adapter": "mms",
+    "name": "MMS Urdu \u00b7 CPU \u00b7 CC BY-NC",
+    "languages": ["ur"],
+    "voices": ["Urdu"],
+    "torch": {
+      "repo": "facebook/mms-tts-urd-script_arabic",
+      "size": "145 MB",
+      "files": ["*.json", "model.safetensors"]
+    }
+  }
+]
